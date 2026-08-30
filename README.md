@@ -2,8 +2,8 @@
 
 A kenku-themed Discord bot for scheduling and reminding TTRPG sessions. An
 organizer proposes candidate times, players vote with buttons, the organizer
-confirms one, and the bot DMs everyone a reminder 24 hours before the
-session — reliably, even across bot restarts.
+confirms one, and the bot posts a reminder in the game's channel 24 hours
+before the session — reliably, even across bot restarts.
 
 ## How it works
 
@@ -14,9 +14,10 @@ session — reliably, even across bot restarts.
 3. The organizer clicks a "Confirm" button for whichever option worked —
    this locks the game and schedules a reminder for 24 hours before that
    time.
-4. 24 hours out, the bot DMs each included player. If a DM fails (a player
-   has server DMs off), it falls back to an @mention in the game's channel
-   for just that player.
+4. 24 hours out, the bot posts a reminder in the channel where the game was
+   created, @mentioning every included player. There's no DM fallback — if
+   the post itself fails (e.g. the bot lost access to that channel), it's
+   logged and nothing further is sent.
 5. Rescheduling isn't supported in v1 — cancel the game with the "Cancel
    Game" button and start a new one. Cancelling before confirming is free;
    once confirmed, a game is locked.
@@ -39,9 +40,9 @@ Only the organizer can confirm or cancel. Only included players can vote.
   the only option of the three that let the bot restrict voting to the
   included player list and give private, per-click feedback.
 - **No privileged Gateway intents**: everything runs through slash commands,
-  message components, and one-off REST fetches (`client.users.fetch`,
-  `channel.send`), so there's nothing to enable in the Developer Portal
-  beyond creating the bot itself.
+  message components, and one-off REST fetches (`channel.send` for
+  reminders), so there's nothing to enable in the Developer Portal beyond
+  creating the bot itself.
 - Commands live in `commands/<category>/*.js`, each exporting `{ data,
   execute }`, loaded by both `index.js` (runtime) and `deploy-commands.js`
   (registration) — same pattern as most discord.js starter bots.
@@ -52,15 +53,13 @@ Only the organizer can confirm or cancel. Only included players can vote.
   can take up to an hour to appear in a server. Set `GUILD_ID` in `.env`
   during development so `npm run deploy` updates instantly in your test
   server; unset it for production.
-- **DMs can fail silently from the bot's perspective**: a user with
-  "Allow direct messages from server members" off, or who has blocked the
-  bot, will make `user.send()` reject. Always wrapped in try/catch here —
-  see `sendReminder` in [lib/scheduler.js](lib/scheduler.js) — with the
-  channel-mention fallback.
+- **Reminders assume included players can see the game's channel.** Since
+  that's also where they voted, this should already hold — but it's worth
+  knowing this is the *only* delivery path now: if the bot loses access to
+  that channel, the reminder just fails (logged, no fallback). See
+  `sendReminder` in [lib/scheduler.js](lib/scheduler.js).
 - **Rate limits**: discord.js queues and retries automatically on 429s, so
-  DMing a handful of players in a loop (as the reminder job does) is a
-  non-issue at TTRPG-group scale. It would matter if this ever DMed
-  thousands of users at once — not a concern here.
+  this is a non-issue at TTRPG-group scale regardless.
 - **Button `customId` is capped at 100 characters.** Game IDs are UUIDs
   (36 chars); the `cw:v:{gameId}:{optionIndex}` scheme used here stays well
   under that.
