@@ -44,6 +44,17 @@ client.on(Events.InteractionCreate, async (interaction) => {
       return;
     }
 
+    if (interaction.isAutocomplete()) {
+      const command = client.commands.get(interaction.commandName);
+      if (!command?.autocomplete) return;
+      try {
+        await command.autocomplete(interaction);
+      } catch (error) {
+        console.error(error);
+      }
+      return;
+    }
+
     if (interaction.isButton()) {
       // customId scheme: cw:<action>:<gameId>[:<optionIndex>]
       const [prefix, action, gameId, optionIndex] = interaction.customId.split(':');

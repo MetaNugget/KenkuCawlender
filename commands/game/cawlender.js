@@ -1,19 +1,11 @@
 const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
 const store = require('../../lib/gameStore');
 const { buildPollEmbed, buildPollComponents } = require('../../lib/pollView');
-
-const DATE_RE = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/;
-const TZ_RE = /^(Z|[+-]\d{2}:\d{2})$/;
+const { resolveOffsetMinutes, parseCandidateTime, buildTimezoneChoices } = require('../../lib/timeParsing');
 
 // v1 caps out at 6 players / 5 candidate times via fixed options — simplest
 // thing that works with discord.js's native, type-checked option UI. A
 // UserSelectMenu or modal could support arbitrary group sizes later.
-function parseDate(dateStr, tz) {
-  if (!DATE_RE.test(dateStr) || !TZ_RE.test(tz)) return null;
-  const iso = `${dateStr.replace(' ', 'T')}:00${tz === 'Z' ? 'Z' : tz}`;
-  const date = new Date(iso);
-  return Number.isNaN(date.getTime()) ? null : date;
-}
 
 module.exports = {
   data: new SlashCommandBuilder()
@@ -29,16 +21,23 @@ module.exports = {
         )
         .addUserOption((opt) => opt.setName('player1').setDescription('A player to include').setRequired(true))
         .addStringOption((opt) =>
-          opt.setName('time1').setDescription('Candidate time 1, format: YYYY-MM-DD HH:MM').setRequired(true),
+          opt
+            .setName('time1')
+            .setDescription('Candidate time 1 — e.g. "tomorrow 7pm", "sept 15 7:30pm", or 2026-09-15 19:00')
+            .setRequired(true),
         )
         .addStringOption((opt) =>
-          opt.setName('time2').setDescription('Candidate time 2, format: YYYY-MM-DD HH:MM').setRequired(true),
+          opt
+            .setName('time2')
+            .setDescription('Candidate time 2 — e.g. "tomorrow 7pm", "sept 15 7:30pm", or 2026-09-15 19:00')
+            .setRequired(true),
         )
         .addStringOption((opt) =>
           opt
             .setName('timezone')
-            .setDescription('UTC offset for all times above, e.g. -04:00, +05:30, or Z for UTC')
-            .setRequired(true),
+            .setDescription('Timezone — start typing to pick a suggestion, or enter a raw offset like -04:00')
+            .setRequired(true)
+            .setAutocomplete(true),
         )
         .addUserOption((opt) => opt.setName('player2').setDescription('A player to include').setRequired(false))
         .addUserOption((opt) => opt.setName('player3').setDescription('A player to include').setRequired(false))
@@ -46,13 +45,22 @@ module.exports = {
         .addUserOption((opt) => opt.setName('player5').setDescription('A player to include').setRequired(false))
         .addUserOption((opt) => opt.setName('player6').setDescription('A player to include').setRequired(false))
         .addStringOption((opt) =>
-          opt.setName('time3').setDescription('Candidate time 3, format: YYYY-MM-DD HH:MM').setRequired(false),
+          opt
+            .setName('time3')
+            .setDescription('Candidate time 3 — e.g. "tomorrow 7pm", "sept 15 7:30pm", or 2026-09-15 19:00')
+            .setRequired(false),
         )
         .addStringOption((opt) =>
-          opt.setName('time4').setDescription('Candidate time 4, format: YYYY-MM-DD HH:MM').setRequired(false),
+          opt
+            .setName('time4')
+            .setDescription('Candidate time 4 — e.g. "tomorrow 7pm", "sept 15 7:30pm", or 2026-09-15 19:00')
+            .setRequired(false),
         )
         .addStringOption((opt) =>
-          opt.setName('time5').setDescription('Candidate time 5, format: YYYY-MM-DD HH:MM').setRequired(false),
+          opt
+            .setName('time5')
+            .setDescription('Candidate time 5 — e.g. "tomorrow 7pm", "sept 15 7:30pm", or 2026-09-15 19:00')
+            .setRequired(false),
         ),
     ),
 
@@ -69,18 +77,26 @@ module.exports = {
 
     const options = [];
     const problems = [];
-    rawTimes.forEach((raw, i) => {
-      const date = parseDate(raw, timezone);
-      if (!date) {
-        problems.push(`time${i + 1}: "${raw}" — couldn't parse (expected \`YYYY-MM-DD HH:MM\`)`);
-        return;
-      }
-      if (date.getTime() <= Date.now()) {
-        problems.push(`time${i + 1}: "${raw}" is in the past`);
-        return;
-      }
-      options.push({ label: raw, timestamp: Math.floor(date.getTime() / 1000) });
-    });
+
+    const offsetMinutes = resolveOffsetMinutes(timezone);
+    if (offsetMinutes === null) {
+      problems.push(`timezone: "${timezone}" — not a recognized zone (try -04:00, Z, or start typing a city name)`);
+    } else {
+      rawTimes.forEach((raw, i) => {
+        const date = parseCandidateTime(raw, offsetMinutes);
+        if (!date) {
+          problems.push(
+            `time${i + 1}: "${raw}" — couldn't figure out a date/time from that (try "tomorrow 7pm", "sept 15 7:30pm", or 2026-09-15 19:00)`,
+          );
+          return;
+        }
+        if (date.getTime() <= Date.now()) {
+          problems.push(`time${i + 1}: "${raw}" is in the past`);
+          return;
+        }
+        options.push({ label: raw, timestamp: Math.floor(date.getTime() / 1000) });
+      });
+    }
 
     if (problems.length > 0) {
       await interaction.reply({
@@ -108,5 +124,10 @@ module.exports = {
       embeds: [buildPollEmbed(game, {})],
       components: buildPollComponents(game),
     });
+  },
+
+  async autocomplete(interaction) {
+    const focused = interaction.options.getFocused();
+    await interaction.respond(buildTimezoneChoices(focused));
   },
 };
