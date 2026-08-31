@@ -69,6 +69,16 @@ async function executeStart(interaction) {
     embeds: [buildPollEmbed(game, {})],
     components: buildPollComponents(game),
   });
+
+  // The poll itself already posted successfully by this point — a failure
+  // here shouldn't surface as a top-level error reply on top of it, so it's
+  // logged and swallowed rather than thrown.
+  try {
+    const message = await interaction.fetchReply();
+    await store.setMessageId(game.id, message.id);
+  } catch (err) {
+    console.error(`[cawlender] could not record message id for game ${game.id}:`, err.message);
+  }
 }
 
 async function executeList(interaction) {
