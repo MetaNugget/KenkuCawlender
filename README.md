@@ -9,9 +9,11 @@ before the session — reliably, even across bot restarts.
 
 1. `/cawlender start` — an organizer names the session, picks 1–6 players,
    and proposes 2–5 candidate times (all in one timezone).
-2. The bot posts a poll message. Included players click a button to vote;
-   each option's list of voters updates live, and a banner appears once
-   everyone's voted.
+2. The bot posts a poll message. Included players click a button for every
+   candidate time that works for them — votes aren't exclusive, so picking
+   a second option doesn't undo the first, and clicking an already-picked
+   option removes it. Each option's list of voters updates live, and a
+   banner appears once everyone's cast at least one vote.
 3. The organizer clicks a "Lock In" button for whichever option worked —
    this locks the game and schedules a reminder for 24 hours before that
    time.
@@ -25,7 +27,8 @@ before the session — reliably, even across bot restarts.
 
 Only the organizer can confirm or cancel. Only included players can vote — the
 organizer is automatically included even if not separately picked as a
-player.
+player. Voting is approval-style: players can select as many candidate
+times as work for them, not just one.
 
 ## Architecture
 

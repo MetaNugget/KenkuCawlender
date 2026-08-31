@@ -124,7 +124,7 @@ module.exports = {
     });
 
     await interaction.reply({
-      content: "🐦‍⬛ The poll's up — go cast your caw!",
+      content: "🐦‍⬛ The poll's up — caw for every time that works for you!",
       embeds: [buildPollEmbed(game, {})],
       components: buildPollComponents(game),
     });
