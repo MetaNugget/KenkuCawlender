@@ -1,17 +1,96 @@
-const { SlashCommandBuilder, PermissionFlagsBits } = require('discord.js');
+const { SlashCommandBuilder } = require('discord.js');
 const store = require('../../lib/gameStore');
-const { buildPollEmbed, buildPollComponents } = require('../../lib/pollView');
+const { buildPollEmbed, buildPollComponents, buildGameListEmbed } = require('../../lib/pollView');
 const { resolveOffsetMinutes, parseCandidateTime, buildTimezoneChoices } = require('../../lib/timeParsing');
 
 // v1 caps out at 6 players / 5 candidate times via fixed options — simplest
 // thing that works with discord.js's native, type-checked option UI. A
 // UserSelectMenu or modal could support arbitrary group sizes later.
 
+async function executeStart(interaction) {
+  const title = interaction.options.getString('title');
+  const timezone = interaction.options.getString('timezone');
+
+  const players = [1, 2, 3, 4, 5, 6].map((n) => interaction.options.getUser(`player${n}`)).filter(Boolean);
+  const includedUserIds = [...new Set([interaction.user.id, ...players.map((u) => u.id)])];
+
+  const rawTimes = [1, 2, 3, 4, 5].map((n) => interaction.options.getString(`time${n}`)).filter(Boolean);
+
+  const options = [];
+  const problems = [];
+
+  const offsetMinutes = resolveOffsetMinutes(timezone);
+  if (offsetMinutes === null) {
+    problems.push(`timezone: "${timezone}" — not a recognized zone (try -04:00, Z, or start typing a city name)`);
+  } else {
+    rawTimes.forEach((raw, i) => {
+      const date = parseCandidateTime(raw, offsetMinutes);
+      if (!date) {
+        problems.push(
+          `time${i + 1}: "${raw}" — couldn't figure out a date/time from that (try "tomorrow 7pm", "sept 15 7:30pm", or 2026-09-15 19:00)`,
+        );
+        return;
+      }
+      if (date.getTime() <= Date.now()) {
+        problems.push(`time${i + 1}: "${raw}" is in the past`);
+        return;
+      }
+      options.push({ label: raw, timestamp: Math.floor(date.getTime() / 1000) });
+    });
+  }
+
+  if (problems.length > 0) {
+    await interaction.reply({
+      content: `🐦‍⬛ Squawk — a few things are snagging this poll before it can take off:\n${problems.join('\n')}`,
+      ephemeral: true,
+    });
+    return;
+  }
+
+  if (options.length < 2) {
+    await interaction.reply({
+      content: '🐦‍⬛ I need at least two candidate times in the nest before I can put anything to a vote.',
+      ephemeral: true,
+    });
+    return;
+  }
+
+  const game = await store.createGame({
+    guildId: interaction.guildId,
+    channelId: interaction.channelId,
+    organizerId: interaction.user.id,
+    title,
+    includedUserIds,
+    options,
+  });
+
+  await interaction.reply({
+    content: "🐦‍⬛ The poll's up — caw for every time that works for you!",
+    embeds: [buildPollEmbed(game, {})],
+    components: buildPollComponents(game),
+  });
+}
+
+async function executeList(interaction) {
+  const games = await store.getGamesForUserInGuild(interaction.guildId, interaction.user.id);
+
+  if (games.length === 0) {
+    await interaction.reply({ content: '🐦‍⬛ No games in your nest right now.', ephemeral: true });
+    return;
+  }
+
+  await interaction.reply({ embeds: [buildGameListEmbed(games)], ephemeral: true });
+}
+
+// No setDefaultMemberPermissions restriction: `list` needs to be usable by
+// any included player, not just organizers, and Discord's SlashCommandBuilder
+// can't set different default permissions per subcommand. A server admin can
+// still restrict either subcommand per-guild via Discord's Integrations UI.
 module.exports = {
   data: new SlashCommandBuilder()
     .setName('cawlender')
     .setDescription('Kenku-powered scheduling for your TTRPG sessions')
-    .setDefaultMemberPermissions(PermissionFlagsBits.ManageEvents)
+    .addSubcommand((sub) => sub.setName('list').setDescription('Show your upcoming and recent games in this server'))
     .addSubcommand((sub) =>
       sub
         .setName('start')
@@ -65,69 +144,9 @@ module.exports = {
     ),
 
   async execute(interaction) {
-    if (interaction.options.getSubcommand() !== 'start') return;
-
-    const title = interaction.options.getString('title');
-    const timezone = interaction.options.getString('timezone');
-
-    const players = [1, 2, 3, 4, 5, 6].map((n) => interaction.options.getUser(`player${n}`)).filter(Boolean);
-    const includedUserIds = [...new Set([interaction.user.id, ...players.map((u) => u.id)])];
-
-    const rawTimes = [1, 2, 3, 4, 5].map((n) => interaction.options.getString(`time${n}`)).filter(Boolean);
-
-    const options = [];
-    const problems = [];
-
-    const offsetMinutes = resolveOffsetMinutes(timezone);
-    if (offsetMinutes === null) {
-      problems.push(`timezone: "${timezone}" — not a recognized zone (try -04:00, Z, or start typing a city name)`);
-    } else {
-      rawTimes.forEach((raw, i) => {
-        const date = parseCandidateTime(raw, offsetMinutes);
-        if (!date) {
-          problems.push(
-            `time${i + 1}: "${raw}" — couldn't figure out a date/time from that (try "tomorrow 7pm", "sept 15 7:30pm", or 2026-09-15 19:00)`,
-          );
-          return;
-        }
-        if (date.getTime() <= Date.now()) {
-          problems.push(`time${i + 1}: "${raw}" is in the past`);
-          return;
-        }
-        options.push({ label: raw, timestamp: Math.floor(date.getTime() / 1000) });
-      });
-    }
-
-    if (problems.length > 0) {
-      await interaction.reply({
-        content: `🐦‍⬛ Squawk — a few things are snagging this poll before it can take off:\n${problems.join('\n')}`,
-        ephemeral: true,
-      });
-      return;
-    }
-
-    if (options.length < 2) {
-      await interaction.reply({
-        content: '🐦‍⬛ I need at least two candidate times in the nest before I can put anything to a vote.',
-        ephemeral: true,
-      });
-      return;
-    }
-
-    const game = await store.createGame({
-      guildId: interaction.guildId,
-      channelId: interaction.channelId,
-      organizerId: interaction.user.id,
-      title,
-      includedUserIds,
-      options,
-    });
-
-    await interaction.reply({
-      content: "🐦‍⬛ The poll's up — caw for every time that works for you!",
-      embeds: [buildPollEmbed(game, {})],
-      components: buildPollComponents(game),
-    });
+    const sub = interaction.options.getSubcommand();
+    if (sub === 'start') return executeStart(interaction);
+    if (sub === 'list') return executeList(interaction);
   },
 
   async autocomplete(interaction) {

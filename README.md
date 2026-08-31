@@ -23,7 +23,15 @@ before the session — reliably, even across bot restarts.
    logged and nothing further is sent.
 5. Rescheduling isn't supported in v1 — cancel the game with the "Call It
    Off" button and start a new one. Cancelling before confirming is free;
-   once confirmed, a game is locked.
+   once confirmed, a game is locked. If nobody confirms before every
+   candidate time passes, the game is automatically marked `expired`
+   instead of sitting there looking open to vote forever — distinct from
+   `cancelled`, since nobody actually called it off.
+6. `/cawlender list` — shows the calling user their own games in the
+   current server (as organizer or included player): anything still open
+   or confirmed, plus any cancelled game whose candidate times haven't all
+   passed yet. Expired games aren't shown, since they have no future
+   relevance. The reply is ephemeral.
 
 Only the organizer can confirm or cancel. Only included players can vote — the
 organizer is automatically included even if not separately picked as a
@@ -41,6 +49,12 @@ times as work for them, not just one.
   session. A `node-cron` job ticks every 5 minutes and asks Redis for
   anything due — no `setTimeout`, so nothing to lose on restart. See
   [lib/scheduler.js](lib/scheduler.js).
+- **Redis-backed expiration queue**: creating a game adds it to a second
+  sorted set (`cawlender:expirations`), scored by its latest candidate
+  timestamp. The same 5-minute tick checks this too, and flips any
+  still-`voting` game whose time has come to `expired` — a silent status
+  change, not a notification. Confirming or cancelling a game removes it
+  from this set.
 - **Buttons, not native polls or reactions**, for voting — see the commit
   history / conversation for the full reasoning, but in short: buttons are
   the only option of the three that let the bot restrict voting to the
