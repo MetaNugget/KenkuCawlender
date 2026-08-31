@@ -99,6 +99,7 @@ module.exports = {
           opt.setName('title').setDescription('Session name, e.g. "Curse of Strahd - Session 12"').setRequired(true),
         )
         .addUserOption((opt) => opt.setName('player1').setDescription('A player to include').setRequired(true))
+        .addUserOption((opt) => opt.setName('player2').setDescription('A player to include').setRequired(true))
         .addStringOption((opt) =>
           opt
             .setName('time1')
@@ -118,7 +119,6 @@ module.exports = {
             .setRequired(true)
             .setAutocomplete(true),
         )
-        .addUserOption((opt) => opt.setName('player2').setDescription('A player to include').setRequired(false))
         .addUserOption((opt) => opt.setName('player3').setDescription('A player to include').setRequired(false))
         .addUserOption((opt) => opt.setName('player4').setDescription('A player to include').setRequired(false))
         .addUserOption((opt) => opt.setName('player5').setDescription('A player to include').setRequired(false))
