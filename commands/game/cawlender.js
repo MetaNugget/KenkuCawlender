@@ -71,7 +71,7 @@ module.exports = {
     const timezone = interaction.options.getString('timezone');
 
     const players = [1, 2, 3, 4, 5, 6].map((n) => interaction.options.getUser(`player${n}`)).filter(Boolean);
-    const includedUserIds = [...new Set(players.map((u) => u.id))];
+    const includedUserIds = [...new Set([interaction.user.id, ...players.map((u) => u.id)])];
 
     const rawTimes = [1, 2, 3, 4, 5].map((n) => interaction.options.getString(`time${n}`)).filter(Boolean);
 
@@ -100,14 +100,17 @@ module.exports = {
 
     if (problems.length > 0) {
       await interaction.reply({
-        content: `🐦 I couldn't put this poll together:\n${problems.join('\n')}`,
+        content: `🐦‍⬛ Squawk — a few things are snagging this poll before it can take off:\n${problems.join('\n')}`,
         ephemeral: true,
       });
       return;
     }
 
     if (options.length < 2) {
-      await interaction.reply({ content: '🐦 Give me at least two valid candidate times to put to a vote.', ephemeral: true });
+      await interaction.reply({
+        content: '🐦‍⬛ I need at least two candidate times in the nest before I can put anything to a vote.',
+        ephemeral: true,
+      });
       return;
     }
 
@@ -121,6 +124,7 @@ module.exports = {
     });
 
     await interaction.reply({
+      content: "🐦‍⬛ The poll's up — go cast your caw!",
       embeds: [buildPollEmbed(game, {})],
       components: buildPollComponents(game),
     });

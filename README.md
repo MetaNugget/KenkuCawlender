@@ -10,19 +10,22 @@ before the session — reliably, even across bot restarts.
 1. `/cawlender start` — an organizer names the session, picks 1–6 players,
    and proposes 2–5 candidate times (all in one timezone).
 2. The bot posts a poll message. Included players click a button to vote;
-   votes update the poll's tally live.
-3. The organizer clicks a "Confirm" button for whichever option worked —
+   each option's list of voters updates live, and a banner appears once
+   everyone's voted.
+3. The organizer clicks a "Lock In" button for whichever option worked —
    this locks the game and schedules a reminder for 24 hours before that
    time.
 4. 24 hours out, the bot posts a reminder in the channel where the game was
    created, @mentioning every included player. There's no DM fallback — if
    the post itself fails (e.g. the bot lost access to that channel), it's
    logged and nothing further is sent.
-5. Rescheduling isn't supported in v1 — cancel the game with the "Cancel
-   Game" button and start a new one. Cancelling before confirming is free;
+5. Rescheduling isn't supported in v1 — cancel the game with the "Call It
+   Off" button and start a new one. Cancelling before confirming is free;
    once confirmed, a game is locked.
 
-Only the organizer can confirm or cancel. Only included players can vote.
+Only the organizer can confirm or cancel. Only included players can vote — the
+organizer is automatically included even if not separately picked as a
+player.
 
 ## Architecture
 

@@ -66,7 +66,7 @@ client.on(Events.InteractionCreate, async (interaction) => {
     }
   } catch (error) {
     console.error(error);
-    const errorReply = { content: '🐦 Something went wrong on my end.', ephemeral: true };
+    const errorReply = { content: '🐦‍⬛ Something in the nest went sideways — try that again in a bit.', ephemeral: true };
     if (interaction.replied || interaction.deferred) {
       await interaction.followUp(errorReply);
     } else {
