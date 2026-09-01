@@ -21,9 +21,11 @@ before the session — reliably, even across bot restarts.
    created, @mentioning every included player. There's no DM fallback — if
    the post itself fails (e.g. the bot lost access to that channel), it's
    logged and nothing further is sent.
-5. Rescheduling isn't supported in v1 — cancel the game with the "Call It
-   Off" button and start a new one. Cancelling before confirming is free;
-   once confirmed, a game is locked. If nobody confirms before every
+5. Rescheduling isn't supported in v1. Before confirming, the organizer can
+   cancel the game with the "Call It Off" button and start a new one —
+   cancelling at that stage is free. Once confirmed, the game is locked:
+   the "Call It Off" button no longer works, even if plans change — there's
+   no in-bot way to undo a confirmation. If nobody confirms before every
    candidate time passes, the game is automatically marked `expired`
    instead of sitting there looking open to vote forever — distinct from
    `cancelled`, since nobody actually called it off.
@@ -96,7 +98,8 @@ times as work for them, not just one.
 
 - Max 6 players and 5 candidate times per game, since they're fixed slash
   command options. A `UserSelectMenu` or modal could lift this later.
-- No rescheduling — cancel and start over.
+- No rescheduling — cancel and start over. This only works before
+  confirming; a confirmed game can't be cancelled at all.
 - Reminder timing has up to ~5 minutes of slop (the cron tick interval),
   not second-level precision.
 
