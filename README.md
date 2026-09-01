@@ -142,9 +142,7 @@ times as work for them, not just one.
 
 ## Raspberry Pi deployment
 
-This is designed to run comfortably alongside another bot on a Pi 4 with
-2GB RAM — no native dependencies, and Redis is shared with whatever's
-already running.
+This is designed to run comfortably on a Raspberry Pi.
 
 1. **Install Node.js 20+** (the Raspberry Pi OS apt package is usually too
    old):
